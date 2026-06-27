@@ -147,15 +147,3 @@ food-delivery-system/
 docker compose down          # stop containers
 docker compose down -v       # also delete volumes (wipes DB)
 ```
-
-## Resume Highlights
-
-This project demonstrates:
-- **Apache Kafka**: Topics, partitions (by orderId), consumer groups, offsets
-- **Retry + DLQ**: Exponential backoff (2s → 4s → 8s), dead-letter queue
-- **Idempotency**: UUID-based event deduplication via `processed_events` table
-- **Saga pattern**: Compensating transactions (inventory rollback on payment failure)
-- **Spring Cloud Gateway**: JWT validation, header injection, route filtering
-- **Dockerized deployment**: 15-container stack via Docker Compose
-- **Observability**: Prometheus metrics + Grafana dashboards + Jaeger tracing
-- **Schema consistency**: Single `common-lib` shared across all services (fixes topic name drift)
