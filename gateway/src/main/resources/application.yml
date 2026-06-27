@@ -1,0 +1,150 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+      routes:
+        # Public auth routes — no JWT required
+        - id: user-register
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/users/register, /api/users/login
+          filters:
+            - name: RequestRateLimiter
+
+        # Protected user routes
+        - id: user-service
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/users/**
+          filters:
+            - AuthFilter
+
+        # Restaurant routes — public read, protected write
+        - id: restaurant-service
+          uri: ${RESTAURANT_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/restaurants/**
+          filters:
+            - name: AuthFilter
+              args:
+                publicPaths: /api/restaurants, /api/restaurants/**
+
+        # Order routes — protected
+        - id: order-service
+          uri: ${ORDER_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/orders/**
+          filters:
+            - AuthFilter
+
+        # Inventory routes — protected
+        - id: inventory-service
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/inventory/**
+          filters:
+            - AuthFilter
+
+        # Payment routes — protected
+        - id: payment-service
+          uri: http://localhost:8085
+          predicates:
+            - Path=/api/payments/**
+          filters:
+            - AuthFilter
+
+        # Delivery routes — protected
+        - id: delivery-service
+          uri: ${DELIVERY_SERVICE_URL:http://localhost:8087}
+          predicates:
+            - Path=/api/deliveries/**
+          filters:
+            - AuthFilter
+
+        # Analytics routes — protected
+        - id: analytics-service
+          uri: ${ANALYTICS_SERVICE_URL:http://localhost:8089}
+          predicates:
+            - Path=/api/analytics/**
+          filters:
+            - AuthFilter
+
+jwt:
+  secret: mySecretKey12345678901234567890123456789012
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,gateway
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    com.fooddelivery: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  cloud:
+    gateway:
+      routes:
+        - id: user-public
+          uri: ${USER_SERVICE_URL:http://user-service:8081}
+          predicates:
+            - Path=/api/users/register, /api/users/login
+        - id: user-service
+          uri: ${USER_SERVICE_URL:http://user-service:8081}
+          predicates:
+            - Path=/api/users/**
+          filters:
+            - AuthFilter
+        - id: restaurant-service
+          uri: ${RESTAURANT_SERVICE_URL:http://restaurant-service:8082}
+          predicates:
+            - Path=/api/restaurants/**
+        - id: order-service
+          uri: ${ORDER_SERVICE_URL:http://order-service:8083}
+          predicates:
+            - Path=/api/orders/**
+          filters:
+            - AuthFilter
+        - id: inventory-service
+          uri: http://inventory-service:8084
+          predicates:
+            - Path=/api/inventory/**
+          filters:
+            - AuthFilter
+        - id: payment-service
+          uri: http://payment-service:8085
+          predicates:
+            - Path=/api/payments/**
+          filters:
+            - AuthFilter
+        - id: delivery-service
+          uri: ${DELIVERY_SERVICE_URL:http://delivery-service:8087}
+          predicates:
+            - Path=/api/deliveries/**
+          filters:
+            - AuthFilter
+        - id: analytics-service
+          uri: ${ANALYTICS_SERVICE_URL:http://analytics-service:8089}
+          predicates:
+            - Path=/api/analytics/**
+          filters:
+            - AuthFilter
+
+jwt:
+  secret: ${JWT_SECRET}
