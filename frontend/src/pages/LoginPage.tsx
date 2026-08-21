@@ -18,52 +18,51 @@ export default function LoginPage() {
       await login(email, password);
       navigate('/');
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Login failed');
+      setError(err.response?.data?.error || 'Invalid email or password');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <h1 style={styles.title}>🍔 Food Delivery</h1>
-        <h2 style={styles.subtitle}>Sign in</h2>
-        {error && <div style={styles.error}>{error}</div>}
+    <div style={s.page}>
+      <div style={s.card}>
+        <h1 style={s.brand}>🍔 Food Delivery</h1>
+        <h2 style={s.subtitle}>Sign in to your account</h2>
+        {error && <div style={s.error}>{error}</div>}
         <form onSubmit={handleSubmit}>
-          <label style={styles.label}>Email</label>
-          <input style={styles.input} type="email" value={email}
-                 onChange={e => setEmail(e.target.value)} required />
-          <label style={styles.label}>Password</label>
-          <input style={styles.input} type="password" value={password}
+          <label style={s.label}>Email</label>
+          <input style={s.input} type="email" value={email}
+                 onChange={e => setEmail(e.target.value)} required autoFocus />
+          <label style={s.label}>Password</label>
+          <input style={s.input} type="password" value={password}
                  onChange={e => setPassword(e.target.value)} required />
-          <button style={styles.button} type="submit" disabled={loading}>
+          <button style={s.btn} type="submit" disabled={loading}>
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
-        <p style={styles.link}>
-          Don't have an account? <Link to="/register">Register</Link>
+        <p style={s.link}>
+          Don't have an account? <Link to="/register" style={{ color:'#FF6B35', fontWeight:600 }}>Register</Link>
         </p>
       </div>
     </div>
   );
 }
 
-const styles: Record<string, React.CSSProperties> = {
-  container: { display:'flex', justifyContent:'center', alignItems:'center',
-               minHeight:'100vh', background:'#f5f5f5' },
-  card:      { background:'#fff', padding:'40px', borderRadius:'12px',
-               boxShadow:'0 4px 20px rgba(0,0,0,0.1)', width:'400px' },
-  title:     { textAlign:'center', fontSize:'28px', marginBottom:'4px' },
-  subtitle:  { textAlign:'center', color:'#555', marginBottom:'24px' },
-  label:     { display:'block', marginBottom:'6px', fontWeight:600, color:'#333' },
-  input:     { width:'100%', padding:'10px 14px', border:'1px solid #ddd',
-               borderRadius:'8px', fontSize:'15px', marginBottom:'16px',
-               boxSizing:'border-box' },
-  button:    { width:'100%', padding:'12px', background:'#FF6B35', color:'#fff',
-               border:'none', borderRadius:'8px', fontSize:'16px', fontWeight:700,
-               cursor:'pointer', marginTop:'8px' },
-  error:     { background:'#fee', color:'#c33', padding:'10px 14px',
-               borderRadius:'8px', marginBottom:'16px', fontSize:'14px' },
-  link:      { textAlign:'center', marginTop:'16px', color:'#666' },
+const s: Record<string, React.CSSProperties> = {
+  page:     { display:'flex', justifyContent:'center', alignItems:'center',
+              minHeight:'100vh', background:'#f5f5f5' },
+  card:     { background:'#fff', padding:'40px', borderRadius:'12px',
+              boxShadow:'0 4px 20px rgba(0,0,0,0.1)', width:'100%', maxWidth:'400px' },
+  brand:    { textAlign:'center', fontSize:'28px', marginBottom:'4px' },
+  subtitle: { textAlign:'center', color:'#555', marginBottom:'24px', fontWeight:600, fontSize:'16px' },
+  label:    { display:'block', marginBottom:'5px', fontWeight:600, color:'#333', fontSize:'13px' },
+  input:    { width:'100%', padding:'10px 14px', border:'1px solid #ddd', borderRadius:'8px',
+              fontSize:'14px', marginBottom:'14px', boxSizing:'border-box' },
+  btn:      { width:'100%', padding:'12px', background:'#FF6B35', color:'#fff',
+              border:'none', borderRadius:'8px', fontSize:'15px', fontWeight:700,
+              cursor:'pointer', marginTop:'6px' },
+  error:    { background:'#fee', color:'#c33', padding:'10px 14px',
+              borderRadius:'8px', marginBottom:'16px', fontSize:'13px' },
+  link:     { textAlign:'center', marginTop:'16px', color:'#666', fontSize:'14px' },
 };

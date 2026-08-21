@@ -125,18 +125,21 @@ CREATE TABLE IF NOT EXISTS coupons (
 -- ─── Payments ─────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS payments (
-    id              BIGSERIAL PRIMARY KEY,
-    order_id        BIGINT NOT NULL REFERENCES orders(id) UNIQUE,
-    event_id        UUID NOT NULL UNIQUE,            -- idempotency key
-    amount          DECIMAL(10,2) NOT NULL,
-    method          VARCHAR(50),                     -- CARD | UPI | COD
-    gateway_order_id VARCHAR(255),
-    gateway_payment_id VARCHAR(255),
-    status          VARCHAR(50) NOT NULL DEFAULT 'PENDING',
-    failure_reason  VARCHAR(500),
-    retry_count     INT NOT NULL DEFAULT 0,
-    created_at      TIMESTAMP NOT NULL DEFAULT NOW(),
-    updated_at      TIMESTAMP NOT NULL DEFAULT NOW()
+    id                  BIGSERIAL PRIMARY KEY,
+    order_id            BIGINT NOT NULL REFERENCES orders(id) UNIQUE,
+    event_id            UUID NOT NULL UNIQUE,            -- idempotency key
+    user_id             BIGINT,
+    restaurant_id       BIGINT,
+    delivery_address_id BIGINT,
+    amount              DECIMAL(10,2) NOT NULL,
+    method              VARCHAR(50),                     -- MOCK | RAZORPAY | CARD | UPI | COD
+    gateway_order_id    VARCHAR(255),                    -- Razorpay order_id (rzp_order_xxx)
+    gateway_payment_id  VARCHAR(255),                    -- Razorpay payment_id (pay_xxx)
+    status              VARCHAR(50) NOT NULL DEFAULT 'PENDING',  -- PENDING | PROCESSING | PENDING_USER | COMPLETED | FAILED
+    failure_reason      VARCHAR(500),
+    retry_count         INT NOT NULL DEFAULT 0,
+    created_at          TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 -- ─── Delivery ─────────────────────────────────────────────────────────────
@@ -221,9 +224,10 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE TABLE IF NOT EXISTS processed_events (
     id              BIGSERIAL PRIMARY KEY,
-    event_id        UUID NOT NULL UNIQUE,
+    event_id        UUID NOT NULL,
     consumer_group  VARCHAR(100) NOT NULL,
-    processed_at    TIMESTAMP NOT NULL DEFAULT NOW()
+    processed_at    TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE(event_id, consumer_group)
 );
 
 -- ─── Seed Data ────────────────────────────────────────────────────────────

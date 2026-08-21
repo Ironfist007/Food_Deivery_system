@@ -22,7 +22,7 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
-        spring.json.add.type.headers: false
+        spring.json.add.type.headers: true
         acks: all
     consumer:
       group-id: payment-service-group
@@ -34,18 +34,25 @@ spring:
 
 payment:
   max-retries: 3
-  retry-delay-ms: 2000   # base delay; doubles each retry (exponential backoff)
-  mock-gateway: true     # set false to call real Razorpay
+  retry-delay-ms: 2000
+  # Set to false to use real Razorpay. Set to true for mock (no Razorpay keys needed).
+  mock-gateway: ${PAYMENT_MOCK_GATEWAY:false}
 
 razorpay:
-  key-id: ${RAZORPAY_KEY_ID:test_key}
-  key-secret: ${RAZORPAY_KEY_SECRET:test_secret}
+  key-id: ${RAZORPAY_KEY_ID:rzp_test_placeholder}
+  key-secret: ${RAZORPAY_KEY_SECRET:placeholder_secret}
+  # Webhook secret — set in Razorpay dashboard under Settings → Webhooks
+  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:placeholder_webhook_secret}
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info,prometheus
+
+logging:
+  level:
+    com.fooddelivery: DEBUG
 
 ---
 spring:

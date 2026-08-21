@@ -12,11 +12,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Kafka consumer for inventory.checked.
+ *
+ * MOCK mode:   full retry loop here, publishes payment.completed directly.
+ * RAZORPAY:    creates Razorpay order (server-side), saves gatewayOrderId,
+ *              sets status=PENDING_USER, then STOPS.
+ *              payment.completed is published later by PaymentController.webhookHandler()
+ *              when Razorpay fires the payment.captured webhook.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -35,117 +43,137 @@ public class PaymentConsumer {
     @Value("${payment.retry-delay-ms:2000}")
     private long retryDelayMs;
 
-    @KafkaListener(topics = KafkaTopics.INVENTORY_CHECKED, groupId = CONSUMER_GROUP)
-    @Transactional
-    public void onInventoryChecked(InventoryCheckedEvent event) {
-        log.info("Received inventory.checked eventId={} orderId={}", event.getEventId(), event.getOrderId());
+    @Value("${payment.mock-gateway:true}")
+    private boolean mockGateway;
 
-        // ── Idempotency check ─────────────────────────────────────────────
-        if (isAlreadyProcessed(event.getEventId())) {
+    @KafkaListener(topics = KafkaTopics.INVENTORY_CHECKED, groupId = CONSUMER_GROUP)
+    public void onInventoryChecked(InventoryCheckedEvent event) {
+        log.info("Received inventory.checked eventId={} orderId={} mode={}",
+                event.getEventId(), event.getOrderId(), mockGateway ? "MOCK" : "RAZORPAY");
+
+        // ── Idempotency check ─────────────────────────────────────────────────
+        if (processedEventRepository.existsByEventIdAndConsumerGroup(event.getEventId(), CONSUMER_GROUP)) {
             log.warn("Duplicate event ignored: eventId={}", event.getEventId());
             return;
         }
 
-        // ── Upsert payment record ─────────────────────────────────────────
+        // ── Upsert payment record ─────────────────────────────────────────────
         Payment payment = paymentRepository.findByOrderId(event.getOrderId())
-                .orElseGet(() -> Payment.builder()
+                .orElseGet(() -> paymentRepository.save(Payment.builder()
                         .orderId(event.getOrderId())
                         .eventId(event.getEventId())
-                        .amount(event.getAmount())
-                        .method("MOCK")
-                        .status(Payment.PaymentStatus.PROCESSING)
-                        .retryCount(0)
-                        .build());
-
-        paymentRepository.save(payment);
-
-        // ── Attempt payment with retry + exponential backoff ──────────────
-        processPaymentWithRetry(payment, event);
-        markProcessed(event.getEventId());
-    }
-
-    private void processPaymentWithRetry(Payment payment, InventoryCheckedEvent event) {
-        int attempt = 0;
-
-        while (attempt <= maxRetries) {
-            PaymentGateway.GatewayResult result =
-                    paymentGateway.charge(event.getOrderId(), event.getAmount(), payment.getMethod());
-
-            if (result.success()) {
-                // ── SUCCESS ───────────────────────────────────────────────
-                payment.setStatus(Payment.PaymentStatus.COMPLETED);
-                payment.setGatewayPaymentId(result.gatewayPaymentId());
-                paymentRepository.save(payment);
-
-                PaymentCompletedEvent completedEvent = PaymentCompletedEvent.builder()
-                        .eventId(UUID.randomUUID())
-                        .eventType("PAYMENT_COMPLETED")
-                        .source("payment-service")
-                        .timestamp(LocalDateTime.now())
-                        .orderId(event.getOrderId())
                         .userId(event.getUserId())
                         .restaurantId(event.getRestaurantId())
                         .deliveryAddressId(event.getDeliveryAddressId())
                         .amount(event.getAmount())
-                        .gatewayPaymentId(result.gatewayPaymentId())
-                        .originalEventId(event.getEventId())
-                        .build();
+                        .method(mockGateway ? "MOCK" : "RAZORPAY")
+                        .status(Payment.PaymentStatus.PROCESSING)
+                        .retryCount(0)
+                        .build()));
 
-                kafkaTemplate.send(KafkaTopics.PAYMENT_COMPLETED,
-                        event.getOrderId().toString(), completedEvent);
-                log.info("Payment COMPLETED for orderId={} attempt={}", event.getOrderId(), attempt + 1);
-                return;
+        if (mockGateway) {
+            processMock(event, payment);
+        } else {
+            processRazorpay(event, payment);
+        }
+
+        // ── Mark processed ────────────────────────────────────────────────────
+        processedEventRepository.save(ProcessedEvent.builder()
+                .eventId(event.getEventId()).consumerGroup(CONSUMER_GROUP).build());
+    }
+
+    // ── MOCK: full retry loop, publishes payment.completed immediately ─────────
+
+    private void processMock(InventoryCheckedEvent event, Payment payment) {
+        boolean success = false;
+        String lastError = null;
+
+        for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            PaymentGateway.GatewayResult result =
+                    paymentGateway.charge(event.getOrderId(), event.getAmount(), payment.getMethod());
+
+            if (result.success()) {
+                payment.setStatus(Payment.PaymentStatus.COMPLETED);
+                payment.setGatewayPaymentId(result.gatewayPaymentId());
+                paymentRepository.save(payment);
+                publishCompleted(event, result.gatewayPaymentId());
+                log.info("[MOCK] Payment COMPLETED orderId={} attempt={}", event.getOrderId(), attempt + 1);
+                success = true;
+                break;
             }
 
-            attempt++;
-            log.warn("Payment attempt {}/{} FAILED for orderId={}: {}",
-                    attempt, maxRetries + 1, event.getOrderId(), result.failureReason());
+            lastError = result.failureReason();
+            log.warn("[MOCK] Attempt {}/{} failed: {}", attempt + 1, maxRetries + 1, lastError);
 
-            if (attempt <= maxRetries) {
-                // Exponential backoff: 2s, 4s, 8s
-                long delay = retryDelayMs * (1L << (attempt - 1));
-                log.info("Retrying in {}ms (attempt {}/{})", delay, attempt + 1, maxRetries + 1);
-                try {
-                    Thread.sleep(delay);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    break;
+            if (attempt < maxRetries) {
+                long delay = retryDelayMs * (1L << attempt); // 2s, 4s, 8s
+                try { Thread.sleep(delay); } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt(); break;
                 }
             }
         }
 
-        // ── All retries exhausted — publish failure + send to DLQ ─────────
+        if (!success) {
+            failPayment(event, payment, lastError);
+        }
+    }
+
+    // ── RAZORPAY: create order, save gatewayOrderId, wait for webhook ─────────
+
+    private void processRazorpay(InventoryCheckedEvent event, Payment payment) {
+        PaymentGateway.GatewayResult result =
+                paymentGateway.charge(event.getOrderId(), event.getAmount(), payment.getMethod());
+
+        if (result.success() && result.awaitingWebhook()) {
+            // Razorpay order created — save the order ID and wait for webhook
+            payment.setStatus(Payment.PaymentStatus.PENDING_USER);
+            payment.setGatewayOrderId(result.gatewayOrderId());
+            paymentRepository.save(payment);
+            log.info("[RAZORPAY] Order created, awaiting customer payment. orderId={} rzpOrderId={}",
+                    event.getOrderId(), result.gatewayOrderId());
+            // Frontend polls GET /api/payments/order/{id} — when it sees
+            // status=PENDING_USER and gatewayOrderId set, it opens Razorpay Checkout JS.
+
+        } else if (!result.success()) {
+            // Razorpay order creation itself failed (network error, bad credentials, etc.)
+            log.error("[RAZORPAY] Order creation failed for orderId={}: {}", event.getOrderId(), result.failureReason());
+            failPayment(event, payment, result.failureReason());
+        }
+    }
+
+    // ── Shared helpers ─────────────────────────────────────────────────────────
+
+    public void publishCompleted(InventoryCheckedEvent event, String gatewayPaymentId) {
+        kafkaTemplate.send(KafkaTopics.PAYMENT_COMPLETED, event.getOrderId().toString(),
+                PaymentCompletedEvent.builder()
+                        .eventId(UUID.randomUUID()).eventType("PAYMENT_COMPLETED")
+                        .source("payment-service").timestamp(LocalDateTime.now())
+                        .orderId(event.getOrderId()).userId(event.getUserId())
+                        .restaurantId(event.getRestaurantId())
+                        .deliveryAddressId(event.getDeliveryAddressId())
+                        .amount(event.getAmount())
+                        .gatewayPaymentId(gatewayPaymentId)
+                        .originalEventId(event.getEventId())
+                        .build());
+    }
+
+    private void failPayment(InventoryCheckedEvent event, Payment payment, String reason) {
         payment.setStatus(Payment.PaymentStatus.FAILED);
         payment.setRetryCount(maxRetries);
-        payment.setFailureReason("All " + (maxRetries + 1) + " attempts failed");
+        payment.setFailureReason(reason);
         paymentRepository.save(payment);
 
-        PaymentFailedEvent failedEvent = PaymentFailedEvent.builder()
-                .eventId(UUID.randomUUID())
-                .eventType("PAYMENT_FAILED")
-                .source("payment-service")
-                .timestamp(LocalDateTime.now())
-                .orderId(event.getOrderId())
-                .userId(event.getUserId())
-                .restaurantId(event.getRestaurantId())
-                .reason(payment.getFailureReason())
-                .retryCount(maxRetries)
-                .originalEventId(event.getEventId())
-                .build();
+        kafkaTemplate.send(KafkaTopics.PAYMENT_FAILED, event.getOrderId().toString(),
+                PaymentFailedEvent.builder()
+                        .eventId(UUID.randomUUID()).eventType("PAYMENT_FAILED")
+                        .source("payment-service").timestamp(LocalDateTime.now())
+                        .orderId(event.getOrderId()).userId(event.getUserId())
+                        .restaurantId(event.getRestaurantId())
+                        .reason(reason).retryCount(maxRetries)
+                        .originalEventId(event.getEventId())
+                        .build());
 
-        kafkaTemplate.send(KafkaTopics.PAYMENT_FAILED, event.getOrderId().toString(), failedEvent);
-        kafkaTemplate.send(KafkaTopics.PAYMENT_DLQ, event.getOrderId().toString(), event); // raw event to DLQ
-        log.error("Payment FAILED after all retries for orderId={}. Sent to DLQ.", event.getOrderId());
-    }
-
-    private boolean isAlreadyProcessed(UUID eventId) {
-        return processedEventRepository.existsByEventIdAndConsumerGroup(eventId, CONSUMER_GROUP);
-    }
-
-    private void markProcessed(UUID eventId) {
-        processedEventRepository.save(ProcessedEvent.builder()
-                .eventId(eventId)
-                .consumerGroup(CONSUMER_GROUP)
-                .build());
+        kafkaTemplate.send(KafkaTopics.PAYMENT_DLQ, event.getOrderId().toString(), event);
+        log.error("Payment FAILED orderId={} reason={} → DLQ", event.getOrderId(), reason);
     }
 }

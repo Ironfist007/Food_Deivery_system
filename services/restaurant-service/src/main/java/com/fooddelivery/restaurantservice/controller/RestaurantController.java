@@ -22,8 +22,8 @@ public class RestaurantController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<Restaurant>>> getAll(
-            @RequestParam(name = "city", required = false) String city,
-            @RequestParam(name = "cuisine", required = false) String cuisine) {
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) String cuisine) {
 
         List<Restaurant> results;
         if (city != null) {
@@ -37,20 +37,20 @@ public class RestaurantController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Restaurant>> getById(@PathVariable("id") Long id) {
+    public ResponseEntity<ApiResponse<Restaurant>> getById(@PathVariable Long id) {
         return restaurantRepository.findById(id)
                 .map(r -> ResponseEntity.ok(ApiResponse.success(r)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}/menu")
-    public ResponseEntity<ApiResponse<List<MenuItem>>> getMenu(@PathVariable("id") Long id) {
+    public ResponseEntity<ApiResponse<List<MenuItem>>> getMenu(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(
                 menuItemRepository.findByRestaurantIdAndAvailableTrue(id)));
     }
 
     @GetMapping("/menu-item/{menuItemId}")
-    public ResponseEntity<ApiResponse<MenuItem>> getMenuItem(@PathVariable("menuItemId") Long menuItemId) {
+    public ResponseEntity<ApiResponse<MenuItem>> getMenuItem(@PathVariable Long menuItemId) {
         return menuItemRepository.findById(menuItemId)
                 .map(m -> ResponseEntity.ok(ApiResponse.success(m)))
                 .orElse(ResponseEntity.notFound().build());
@@ -64,7 +64,7 @@ public class RestaurantController {
 
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<Restaurant>> update(
-            @PathVariable("id") Long id, @RequestBody Restaurant updates) {
+            @PathVariable Long id, @RequestBody Restaurant updates) {
         return restaurantRepository.findById(id).map(r -> {
             if (updates.getName() != null)        r.setName(updates.getName());
             if (updates.getDescription() != null) r.setDescription(updates.getDescription());
@@ -75,7 +75,7 @@ public class RestaurantController {
 
     @PostMapping("/{restaurantId}/menu")
     public ResponseEntity<ApiResponse<MenuItem>> addMenuItem(
-            @PathVariable("restaurantId") Long restaurantId,
+            @PathVariable Long restaurantId,
             @RequestBody MenuItem item) {
         item.setRestaurantId(restaurantId);
         return ResponseEntity.status(HttpStatus.CREATED)

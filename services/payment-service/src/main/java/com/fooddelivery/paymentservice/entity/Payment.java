@@ -24,6 +24,12 @@ public class Payment {
     @Column(nullable = false, unique = true)
     private Long orderId;
 
+    private Long userId;
+
+    private Long restaurantId;
+
+    private Long deliveryAddressId;
+
     @Column(nullable = false, unique = true)
     private UUID eventId;          // idempotency key
 
@@ -54,5 +60,5 @@ public class Payment {
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
-    public enum PaymentStatus { PENDING, PROCESSING, COMPLETED, FAILED }
+    public enum PaymentStatus { PENDING, PROCESSING, PENDING_USER, COMPLETED, FAILED }
 }

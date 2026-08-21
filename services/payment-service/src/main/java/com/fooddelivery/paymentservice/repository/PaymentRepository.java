@@ -11,4 +11,6 @@ import java.util.UUID;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     Optional<Payment> findByOrderId(Long orderId);
     boolean existsByEventId(UUID eventId);
+
+    Optional<Payment> findByGatewayOrderId(String gatewayOrderId);
 }

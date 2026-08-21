@@ -23,6 +23,7 @@ public class OrderDto {
         @NotNull
         private Long restaurantId;
 
+        @NotNull
         private Long deliveryAddressId;
 
         @NotEmpty

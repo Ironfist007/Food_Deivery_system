@@ -16,8 +16,7 @@ public class OrderStatusConsumer {
 
     private final OrderRepository orderRepository;
 
-    @KafkaListener(topics = KafkaTopics.INVENTORY_CHECKED, groupId = "order-service-group",
-                   containerFactory = "kafkaListenerContainerFactory")
+    @KafkaListener(topics = KafkaTopics.INVENTORY_CHECKED, groupId = "order-service-group")
     @Transactional
     public void onInventoryChecked(InventoryCheckedEvent event) {
         updateStatus(event.getOrderId(), Order.OrderStatus.PAYMENT_PENDING, "inventory.checked");
@@ -64,7 +63,7 @@ public class OrderStatusConsumer {
             Order.OrderStatus old = order.getStatus();
             order.setStatus(newStatus);
             orderRepository.save(order);
-            log.info("Order {} status updated {} -> {} via {}", orderId, old, newStatus, topic);
+            log.info("Order {} status {} -> {} via {}", orderId, old, newStatus, topic);
         }, () -> log.warn("Order {} not found when processing {}", orderId, topic));
     }
 }

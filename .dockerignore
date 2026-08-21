@@ -1,7 +1,8 @@
-.git
-.idea
-.vscode
+**/.git
+**/.gitignore
 **/target
 **/node_modules
-frontend/build
-*.log
+**/frontend/dist
+**/frontend/build
+**/*.md
+**/.env

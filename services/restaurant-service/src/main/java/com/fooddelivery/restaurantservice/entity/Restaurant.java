@@ -1,9 +1,9 @@
 package com.fooddelivery.restaurantservice.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -53,29 +53,33 @@ public class Restaurant {
     @Column(precision = 11, scale = 8)
     private BigDecimal longitude;
 
-    @Column(length = 100)
+    @Column(name = "cuisine_type", length = 100)
     private String cuisineType;
 
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private boolean active = true;
 
-    @Column(precision = 3, scale = 2)
+    @Column(name = "rating", precision = 3, scale = 2)
     @Builder.Default
     private BigDecimal rating = BigDecimal.ZERO;
 
-    @Column(nullable = false)
+    @Column(name = "total_ratings", nullable = false)
     @Builder.Default
     private int totalRatings = 0;
 
+    @Column(name = "opening_time")
     private LocalTime openingTime;
+
+    @Column(name = "closing_time")
     private LocalTime closingTime;
 
-    @OneToMany(mappedBy = "restaurant", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @JsonIgnore
+    @OneToMany(mappedBy = "restaurant", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @Builder.Default
     private List<Category> categories = new ArrayList<>();
 
     @CreationTimestamp
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
 }

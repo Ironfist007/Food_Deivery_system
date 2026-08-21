@@ -2,7 +2,6 @@ package com.fooddelivery.restaurantservice.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +21,6 @@ public class Category {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "restaurant_id", nullable = false)
-    @JsonIgnore
     private Restaurant restaurant;
 
     @Column(nullable = false, length = 100)
@@ -33,7 +31,6 @@ public class Category {
     private int displayOrder = 0;
 
     @OneToMany(mappedBy = "category", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonIgnore
     @Builder.Default
     private List<MenuItem> menuItems = new ArrayList<>();
 }

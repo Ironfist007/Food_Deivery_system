@@ -170,6 +170,8 @@ services:
       USER_SERVICE_URL: http://user-service:8081
       RESTAURANT_SERVICE_URL: http://restaurant-service:8082
       ORDER_SERVICE_URL: http://order-service:8083
+      INVENTORY_SERVICE_URL: http://inventory-service:8084
+      PAYMENT_SERVICE_URL: http://payment-service:8085
       DELIVERY_SERVICE_URL: http://delivery-service:8087
       ANALYTICS_SERVICE_URL: http://analytics-service:8089
     depends_on:
@@ -272,14 +274,16 @@ services:
     ports:
       - "8085:8085"
     environment:
+      PAYMENT_MOCK_GATEWAY: "true"
       SPRING_PROFILES_ACTIVE: docker
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fooddelivery
       SPRING_DATASOURCE_USERNAME: fooddelivery
       SPRING_DATASOURCE_PASSWORD: secret
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SPRING_REDIS_HOST: redis
-      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-test_key}
-      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-test_secret}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-rzp_test_placeholder}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-placeholder_secret}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-placeholder_webhook_secret}
     depends_on:
       postgres:
         condition: service_healthy
@@ -359,12 +363,17 @@ services:
   # ─── Frontend ───────────────────────────────────────────────────────────────
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8080
+        VITE_RAZORPAY_KEY_ID: ${VITE_RAZORPAY_KEY_ID:-}
     container_name: frontend
     ports:
       - "3000:3000"
     environment:
-      REACT_APP_API_URL: http://localhost:8080
+      VITE_API_URL: http://localhost:8080
     depends_on:
       - gateway
     networks:

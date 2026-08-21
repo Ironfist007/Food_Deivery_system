@@ -8,10 +8,14 @@ spring:
     url: jdbc:postgresql://localhost:5432/fooddelivery
     username: fooddelivery
     password: secret
+    driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
       ddl-auto: validate
     show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
   data:
     redis:
       host: localhost
@@ -22,7 +26,7 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
-        spring.json.add.type.headers: false
+        spring.json.add.type.headers: true
         acks: all
         retries: 3
     consumer:
@@ -33,11 +37,19 @@ spring:
       properties:
         spring.json.trusted.packages: "com.fooddelivery.common.events"
 
+restaurant:
+  service:
+    url: http://localhost:8082
+
 management:
   endpoints:
     web:
       exposure:
         include: health,info,prometheus,metrics
+
+logging:
+  level:
+    com.fooddelivery: DEBUG
 
 ---
 spring:
@@ -53,3 +65,7 @@ spring:
       host: ${SPRING_REDIS_HOST:redis}
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:kafka:29092}
+
+restaurant:
+  service:
+    url: http://restaurant-service:8082

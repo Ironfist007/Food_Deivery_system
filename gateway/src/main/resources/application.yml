@@ -12,16 +12,15 @@ spring:
             allowedOrigins: "*"
             allowedMethods: "*"
             allowedHeaders: "*"
+            exposedHeaders: "*"
       routes:
-        # Public auth routes — no JWT required
-        - id: user-register
+        # ── Public: auth (no JWT) ────────────────────────────────────────
+        - id: user-auth
           uri: ${USER_SERVICE_URL:http://localhost:8081}
           predicates:
-            - Path=/api/users/register, /api/users/login
-          filters:
-            - name: RequestRateLimiter
+            - Path=/api/users/register,/api/users/login,/api/users/health
 
-        # Protected user routes
+        # ── User routes (JWT required) ───────────────────────────────────
         - id: user-service
           uri: ${USER_SERVICE_URL:http://localhost:8081}
           predicates:
@@ -29,17 +28,13 @@ spring:
           filters:
             - AuthFilter
 
-        # Restaurant routes — public read, protected write
+        # ── Restaurants (public read) ────────────────────────────────────
         - id: restaurant-service
           uri: ${RESTAURANT_SERVICE_URL:http://localhost:8082}
           predicates:
             - Path=/api/restaurants/**
-          filters:
-            - name: AuthFilter
-              args:
-                publicPaths: /api/restaurants, /api/restaurants/**
 
-        # Order routes — protected
+        # ── Orders (JWT required) ────────────────────────────────────────
         - id: order-service
           uri: ${ORDER_SERVICE_URL:http://localhost:8083}
           predicates:
@@ -47,23 +42,23 @@ spring:
           filters:
             - AuthFilter
 
-        # Inventory routes — protected
+        # ── Inventory ────────────────────────────────────────────────────
         - id: inventory-service
-          uri: http://localhost:8084
+          uri: ${INVENTORY_SERVICE_URL:http://localhost:8084}
           predicates:
             - Path=/api/inventory/**
           filters:
             - AuthFilter
 
-        # Payment routes — protected
+        # ── Payments ─────────────────────────────────────────────────────
         - id: payment-service
-          uri: http://localhost:8085
+          uri: ${PAYMENT_SERVICE_URL:http://localhost:8085}
           predicates:
             - Path=/api/payments/**
           filters:
             - AuthFilter
 
-        # Delivery routes — protected
+        # ── Deliveries ───────────────────────────────────────────────────
         - id: delivery-service
           uri: ${DELIVERY_SERVICE_URL:http://localhost:8087}
           predicates:
@@ -71,7 +66,7 @@ spring:
           filters:
             - AuthFilter
 
-        # Analytics routes — protected
+        # ── Analytics ────────────────────────────────────────────────────
         - id: analytics-service
           uri: ${ANALYTICS_SERVICE_URL:http://localhost:8089}
           predicates:
@@ -100,47 +95,67 @@ spring:
       on-profile: docker
   cloud:
     gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            exposedHeaders: "*"
       routes:
-        - id: user-public
-          uri: ${USER_SERVICE_URL:http://user-service:8081}
+        - id: user-auth
+          uri: http://user-service:8081
           predicates:
-            - Path=/api/users/register, /api/users/login
+            - Path=/api/users/register,/api/users/login,/api/users/health
+
         - id: user-service
-          uri: ${USER_SERVICE_URL:http://user-service:8081}
+          uri: http://user-service:8081
           predicates:
             - Path=/api/users/**
           filters:
             - AuthFilter
+
         - id: restaurant-service
-          uri: ${RESTAURANT_SERVICE_URL:http://restaurant-service:8082}
+          uri: http://restaurant-service:8082
           predicates:
             - Path=/api/restaurants/**
+
         - id: order-service
-          uri: ${ORDER_SERVICE_URL:http://order-service:8083}
+          uri: http://order-service:8083
           predicates:
             - Path=/api/orders/**
           filters:
             - AuthFilter
+
         - id: inventory-service
           uri: http://inventory-service:8084
           predicates:
             - Path=/api/inventory/**
           filters:
             - AuthFilter
+
+        - id: payment-webhook
+          uri: http://payment-service:8085
+          predicates:
+            - Path=/api/payments/webhook
+            - Method=POST
+
         - id: payment-service
           uri: http://payment-service:8085
           predicates:
             - Path=/api/payments/**
           filters:
             - AuthFilter
+
         - id: delivery-service
-          uri: ${DELIVERY_SERVICE_URL:http://delivery-service:8087}
+          uri: http://delivery-service:8087
           predicates:
             - Path=/api/deliveries/**
           filters:
             - AuthFilter
+
         - id: analytics-service
-          uri: ${ANALYTICS_SERVICE_URL:http://analytics-service:8089}
+          uri: http://analytics-service:8089
           predicates:
             - Path=/api/analytics/**
           filters:
