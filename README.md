@@ -536,7 +536,7 @@ Ports that must be free before starting:
 ### 1. Clone the repository
 
 ```bash
-git clone [https://github.com/your-username/food-delivery-system.git](https://github.com/Ironfist007/Food_Deivery_system.git)
+git clone https://github.com/Ironfist007/Food_Deivery_system.git
 cd food-delivery-system
 ```
 
